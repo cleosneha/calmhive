@@ -107,10 +107,12 @@ export async function executePlanEdit(
           }
         }
 
+        const normalizedTimeRange = normalizeTimeRange(timeRange);
+
         // Use the addTask action which handles all validations, embedding, and hoursSummary
         const addResult = await addTask({
           day,
-          timeRange: normalizeTimeRange(timeRange),
+          timeRange: normalizedTimeRange,
           activity,
           notes: notes || null,
         });
@@ -125,8 +127,8 @@ export async function executePlanEdit(
         result = {
           success: true,
           message: shouldOverwrite
-            ? `Replaced **${conflictingActivity}** with **${activity}** on **${day}** at **${timeRange}**.`
-            : `Added **${activity}** on **${day}** at **${timeRange}**.`,
+            ? `Replaced **${conflictingActivity}** with **${activity}** on **${day}** at **${normalizedTimeRange}**.`
+            : `Added **${activity}** on **${day}** at **${normalizedTimeRange}**.`,
           previousData: { taskId: addResult.data?.taskId },
         };
         break;

@@ -5,8 +5,8 @@ import {
   validateAddTask as validateTaskData,
   checkSimilarActivities,
 } from "../../../utils/validate-add-task";
-import { checkTimeConflict } from "../../../helpers";
-import { buildPreviewMessage } from "../../../helpers";
+import { checkTimeConflict, buildPreviewMessage } from "../../../helpers";
+import { normalizeTimeRange } from "../../../utils/time-parser";
 
 export async function validateAddTask(
   state: PlanChatbotStateType,
@@ -107,10 +107,13 @@ export async function validateAddTask(
     };
   }
 
-  // Use normalized day from validation
+  // Use normalized day and canonical HH:MM-HH:MM time range from validation
   if (validation.normalizedDay) {
     analysis.extractedEdit!.day = validation.normalizedDay;
   }
+  const canonicalTimeRange = normalizeTimeRange(timeRange);
+  analysis.extractedEdit!.timeRange = canonicalTimeRange;
+  const resolvedDay = analysis.extractedEdit!.day!;
 
   // Check for similar activities on the same day
   if (
@@ -183,12 +186,12 @@ export async function validateAddTask(
       pendingEdit: {
         type: "add_task",
         data: {
-          day: day!,
-          timeRange: timeRange!,
+          day: resolvedDay,
+          timeRange: canonicalTimeRange,
           activity: activity!,
           notes: analysis.extractedEdit!.notes,
         },
-        description: `Add "${activity}" on ${day} at ${timeRange}`,
+        description: `Add "${activity}" on ${resolvedDay} at ${canonicalTimeRange}`,
         preview: {
           changes: [
             {
@@ -197,11 +200,11 @@ export async function validateAddTask(
             },
             {
               field: "Day",
-              newValue: day!,
+              newValue: resolvedDay,
             },
             {
               field: "Time",
-              newValue: timeRange!,
+              newValue: canonicalTimeRange,
             },
             ...(analysis.extractedEdit!.notes
               ? [

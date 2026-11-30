@@ -7,6 +7,7 @@ import {
   getDurationFromTimeRange,
   calculateHoursSummaryFromTasks,
 } from "@/utils/duration";
+import { doTimeRangesOverlap, normalizeTimeRange } from "@/utils/time-parser";
 
 interface AddTaskInput {
   day: string;
@@ -86,17 +87,19 @@ export async function addTask(input: AddTaskInput): Promise<AddTaskResult> {
       };
     }
 
+    const normalizedTimeRange = normalizeTimeRange(timeRange);
+
     // Check for time conflicts
     const conflictingTask = plan.tasks.find(
       (task) =>
         task.day.toLowerCase() === day.toLowerCase() &&
-        task.timeRange === timeRange,
+        doTimeRangesOverlap(task.timeRange, normalizedTimeRange),
     );
 
     if (conflictingTask) {
       return {
         success: false,
-        message: `Time conflict: ${conflictingTask.activity} is already scheduled on ${day} at ${timeRange}. Please choose a different time.`,
+        message: `Time conflict: ${conflictingTask.activity} is already scheduled on ${day} at ${conflictingTask.timeRange}. Please choose a different time.`,
       };
     }
 
@@ -105,7 +108,7 @@ export async function addTask(input: AddTaskInput): Promise<AddTaskResult> {
       data: {
         planId: plan.id,
         day,
-        timeRange,
+        timeRange: normalizedTimeRange,
         activity,
         status: "pending",
         notes: notes || null,

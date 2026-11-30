@@ -5,6 +5,11 @@ import prisma from "@/lib/db";
 import vectorStore from "@/ai/config/vector-store";
 import { EMBEDDING_DIMENSION } from "@/ai/config/embedding";
 import { calculateHoursSummaryFromTasks } from "@/utils/duration";
+import {
+  doTimeRangesOverlap,
+  normalizeTimeRange,
+  parseTimeRange,
+} from "@/utils/time-parser";
 import { v5 as uuidv5 } from "uuid";
 
 const PLAN_NAMESPACE = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
@@ -34,24 +39,6 @@ interface SaveEditResponse {
 }
 
 /**
- * Parse time range string (e.g., "10:00-11:00") to minutes
- */
-function timeToMinutes(time: string): number {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-/**
- * Check if two time ranges overlap
- */
-function timeRangesOverlap(range1: string, range2: string): boolean {
-  const [start1, end1] = range1.split("-").map(timeToMinutes);
-  const [start2, end2] = range2.split("-").map(timeToMinutes);
-
-  return start1 < end2 && start2 < end1;
-}
-
-/**
  * Validate that the new time range doesn't conflict with other tasks on the same day
  */
 async function validateTimeRange(
@@ -76,7 +63,7 @@ async function validateTimeRange(
 
   // Check for conflicts
   for (const task of tasksOnDay) {
-    if (timeRangesOverlap(newTimeRange, task.timeRange)) {
+    if (doTimeRangesOverlap(newTimeRange, task.timeRange)) {
       return `Time range conflict: "${newTimeRange}" overlaps with "${task.activity}" at ${task.timeRange}`;
     }
   }
@@ -121,29 +108,25 @@ export async function saveTaskEdit(
       };
     }
 
-    // Validate time range if it has changed
-    if (taskInput.timeRange !== existingTask.timeRange) {
-      const conflictError = await validateTimeRange(
-        taskInput.id,
-        taskInput.day,
-        taskInput.timeRange,
-        existingTask.planId,
-      );
-
-      if (conflictError) {
-        return {
-          success: false,
-          message: conflictError,
-        };
-      }
+    const parsedTime = parseTimeRange(taskInput.timeRange);
+    if (!parsedTime || parsedTime.endMinutes <= parsedTime.startMinutes) {
+      return {
+        success: false,
+        message: "Invalid time range format or end time is not after start time.",
+      };
     }
 
-    // Also validate if day changed, check conflicts on the new day
-    if (taskInput.day !== existingTask.day) {
+    const normalizedTimeRange = normalizeTimeRange(taskInput.timeRange);
+
+    // Validate time range if it has changed or day has changed
+    if (
+      normalizedTimeRange !== normalizeTimeRange(existingTask.timeRange) ||
+      taskInput.day !== existingTask.day
+    ) {
       const conflictError = await validateTimeRange(
         taskInput.id,
         taskInput.day,
-        taskInput.timeRange,
+        normalizedTimeRange,
         existingTask.planId,
       );
 
@@ -160,7 +143,7 @@ export async function saveTaskEdit(
       where: { id: taskInput.id },
       data: {
         day: taskInput.day,
-        timeRange: taskInput.timeRange,
+        timeRange: normalizedTimeRange,
         activity: taskInput.activity,
         status: taskInput.status,
         notes: taskInput.notes,
@@ -177,7 +160,7 @@ export async function saveTaskEdit(
     // Calculate and update hoursSummary if timeRange or day changed
     if (
       updatedPlan &&
-      (taskInput.timeRange !== existingTask.timeRange ||
+      (normalizedTimeRange !== existingTask.timeRange ||
         taskInput.day !== existingTask.day)
     ) {
       const newHoursSummary = calculateHoursSummaryFromTasks(

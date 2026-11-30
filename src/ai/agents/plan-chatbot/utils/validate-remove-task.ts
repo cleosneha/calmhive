@@ -3,6 +3,7 @@
  */
 
 import prisma from "@/lib/db";
+import { normalizeTimeRange } from "./time-parser";
 
 /**
  * Find task by activity name (oldActivity from LLM)
@@ -27,12 +28,18 @@ export async function findTaskByActivity(
       return { task: null, error: "No plan found" };
     }
 
+    const normalizedTargetTime = timeRange
+      ? normalizeTimeRange(timeRange)
+      : undefined;
+
     // Search for task by activity name (case-insensitive)
     // Optionally filter by day and timeRange if provided
     let matchingTask = plan.tasks.find((t) => {
       const activityMatch = t.activity.toLowerCase() === activity.toLowerCase();
       const dayMatch = day ? t.day.toLowerCase() === day.toLowerCase() : true;
-      const timeMatch = timeRange ? t.timeRange === timeRange : true;
+      const timeMatch = normalizedTargetTime
+        ? normalizeTimeRange(t.timeRange) === normalizedTargetTime
+        : true;
       return activityMatch && dayMatch && timeMatch;
     });
 
