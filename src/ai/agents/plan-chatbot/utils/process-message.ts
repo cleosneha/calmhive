@@ -1,5 +1,6 @@
 import type { EditAnalysisResult } from "../types";
 import { invokeLLM } from "./llm-service";
+import { isRateLimitError } from "@/utils/ai-error-handler";
 import { retrievePlanFromEmbeddings } from "./retrieve-plan";
 import { buildProcessMessagePrompt } from "./prompts";
 import type { BaseMessage } from "@langchain/core/messages";
@@ -221,12 +222,7 @@ export async function processUserMessage(
   } catch (error) {
     console.error("Error processing message:", error);
 
-    // Check if quota exceeded
-    const errorMessage = error instanceof Error ? error.message : "";
-    const isQuotaExceeded =
-      errorMessage.includes("429") ||
-      errorMessage.includes("quota") ||
-      errorMessage.includes("Too Many Requests");
+    const isQuotaExceeded = isRateLimitError(error);
 
     return {
       analysis: {

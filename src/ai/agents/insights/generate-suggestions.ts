@@ -1,5 +1,6 @@
 import llm from "@/ai/config/llm";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
+import { isRateLimitError } from "@/utils/ai-error-handler";
 
 interface TaskData {
   day: string;
@@ -179,6 +180,9 @@ Provide:
       };
     }
   } catch (error) {
+    if (isRateLimitError(error)) {
+      throw error;
+    }
     console.error("[INSIGHTS] Error generating suggestions:", error);
     return {
       weeklyFeedback: `You showed great dedication this week with ${data.completedTasks} tasks completed. Your best performance was on ${data.topPerformingDay || "the week"}. Keep up the momentum and focus on the areas that need attention.`,

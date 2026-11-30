@@ -1,6 +1,7 @@
 "use server";
 
-import embeddings from "@/ai/config/embedding";
+import embeddings, { EMBEDDING_DIMENSION } from "@/ai/config/embedding";
+import { handleAIError } from "@/utils/ai-error-handler";
 import { QdrantVectorStore } from "@langchain/qdrant";
 import { Pinecone } from "@pinecone-database/pinecone";
 import type { PlanTask } from "@/ai/agents/plan/types";
@@ -58,7 +59,7 @@ export async function embedPlan(
         // console.log(`📝 Creating Pinecone index: ${indexName}`);
         await pinecone.createIndex({
           name: indexName,
-          dimension: 768, // Dimension for text-embedding-3-small
+          dimension: EMBEDDING_DIMENSION,
           metric: "cosine",
           spec: {
             serverless: {
@@ -76,7 +77,7 @@ export async function embedPlan(
       const pineconeIndex = pinecone.Index(indexName);
 
       // Generate embedding
-      const vector = await embeddings.embedQuery(planText);
+      const [vector] = await embeddings.embedDocuments([planText]);
 
       // Use consistent ID format: user-${userId}
       const documentId = `user-${userId}`;
@@ -140,9 +141,10 @@ export async function embedPlan(
     return { success: true };
   } catch (error) {
     console.error("❌ Error embedding plan:", error);
+    const { error: errorMessage } = handleAIError(error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to embed plan",
+      error: errorMessage,
     };
   }
 }

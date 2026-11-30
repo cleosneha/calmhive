@@ -3,6 +3,7 @@
 import { getCurrentUser } from "@/actions/auth";
 import prisma from "@/lib/db";
 import vectorStore from "@/ai/config/vector-store";
+import { EMBEDDING_DIMENSION } from "@/ai/config/embedding";
 import { calculateHoursSummaryFromTasks } from "@/utils/duration";
 import { v5 as uuidv5 } from "uuid";
 
@@ -275,7 +276,7 @@ export async function saveTaskEdit(
           // Query for vectors with matching userId metadata
           try {
             const queryResults = await pineconeIndex.namespace("plans").query({
-              vector: new Array(1024).fill(0), // dummy vector (matches Pinecone index dimension)
+              vector: new Array(EMBEDDING_DIMENSION).fill(0),
               filter: { userId: { $eq: user.id } },
               topK: 100,
               includeMetadata: true,
@@ -298,7 +299,9 @@ export async function saveTaskEdit(
           try {
             const embeddingModel = (await import("@/ai/config/embedding"))
               .default;
-            const vector = await embeddingModel.embedQuery(updatedContent);
+            const [vector] = await embeddingModel.embedDocuments([
+              updatedContent,
+            ]);
 
             if (!vector || (Array.isArray(vector) && vector.length === 0)) {
               // console.error("❌ Embedding generation returned empty vector!");
@@ -322,7 +325,7 @@ export async function saveTaskEdit(
             // Verify the upsert by fetching the document back
 
             const verifyResults = await pineconeIndex.namespace("plans").query({
-              vector: new Array(1024).fill(0),
+              vector: new Array(EMBEDDING_DIMENSION).fill(0),
               filter: { userId: { $eq: user.id } },
               topK: 1,
               includeMetadata: true,

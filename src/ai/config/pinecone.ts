@@ -1,4 +1,5 @@
 import { Pinecone } from "@pinecone-database/pinecone";
+import { EMBEDDING_DIMENSION } from "@/ai/config/embedding";
 
 const pineconeClient = new Pinecone({
   apiKey: process.env.PINECONE_API_KEY || "",
@@ -20,7 +21,7 @@ export async function initPineconeIndex() {
     if (!exists) {
       await pineconeClient.createIndex({
         name: PINECONE_INDEX_NAME,
-        dimension: 1024, // Mistral-embed dimension
+        dimension: EMBEDDING_DIMENSION,
         metric: "cosine",
         spec: {
           serverless: {

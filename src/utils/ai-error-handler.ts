@@ -3,38 +3,66 @@
  * Provides consistent error handling across all AI/LLM operations
  */
 
-const RATE_LIMIT_ERROR_MESSAGE =
+export const RATE_LIMIT_ERROR_MESSAGE =
   "AI service limits are exhausted. Please try again after some time.";
 
-const RATE_LIMIT_ERROR_CODE = 429;
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  if (typeof error === "object" && error !== null) {
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
+function statusCode(error: unknown): number | string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  if ("status" in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number" || typeof status === "string") return status;
+  }
+  if ("code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "number" || typeof code === "string") return code;
+  }
+  return undefined;
+}
 
 /**
- * Check if error is a rate limit (429) error
+ * Quota, rate limit, and model overload responses from Gemini.
  */
 export function isRateLimitError(error: unknown): boolean {
   if (!error) return false;
 
-  // Check for GoogleGenerativeAI 429 error
-  if (error instanceof Error) {
-    if (
-      error.message.includes("429") ||
-      error.message.includes("Too Many Requests")
-    ) {
-      return true;
-    }
-    if (error.message.includes("quota") || error.message.includes("exceeded")) {
-      return true;
-    }
+  const text = errorText(error).toLowerCase();
+  if (
+    text.includes("429") ||
+    text.includes("503") ||
+    text.includes("too many requests") ||
+    text.includes("resource_exhausted") ||
+    text.includes("resource has been exhausted") ||
+    text.includes("quota") ||
+    text.includes("rate limit") ||
+    text.includes("rate-limit") ||
+    text.includes("overloaded") ||
+    text.includes("exceeded your current quota")
+  ) {
+    return true;
   }
 
-  // Check for error object with status code
-  if (typeof error === "object" && "status" in error) {
-    if (error.status === 429 || error.status === RATE_LIMIT_ERROR_CODE) {
-      return true;
-    }
-  }
-
-  return false;
+  const status = statusCode(error);
+  return (
+    status === 429 ||
+    status === 503 ||
+    status === "429" ||
+    status === "503" ||
+    status === "RESOURCE_EXHAUSTED" ||
+    status === "UNAVAILABLE"
+  );
 }
 
 /**
@@ -65,10 +93,9 @@ export function handleAIError(error: unknown): {
   isRateLimit: boolean;
 } {
   const isRateLimit = isRateLimitError(error);
-  const errorMessage = getAIErrorMessage(error);
 
   return {
-    error: isRateLimit ? RATE_LIMIT_ERROR_MESSAGE : errorMessage,
+    error: isRateLimit ? RATE_LIMIT_ERROR_MESSAGE : getAIErrorMessage(error),
     code: isRateLimit ? "RATE_LIMIT_EXCEEDED" : "AI_ERROR",
     isRateLimit,
   };

@@ -1,4 +1,5 @@
 import { QdrantClient } from "@qdrant/js-client-rest";
+import { EMBEDDING_DIMENSION } from "@/ai/config/embedding";
 
 const qdrantClient = new QdrantClient({
   url: process.env.QDRANT_URL || "http://localhost:6333",
@@ -21,7 +22,7 @@ export async function initQdrantCollection() {
     if (!exists) {
       await qdrantClient.createCollection(QDRANT_COLLECTION_NAME, {
         vectors: {
-          size: 1024, // Mistral-embed dimension
+          size: EMBEDDING_DIMENSION,
           distance: "Cosine",
         },
       });

@@ -3,6 +3,7 @@
 import { HumanMessage } from "@langchain/core/messages";
 import { compilePlanChatbotGraph } from "@/ai/agents/plan-chatbot";
 import { getCurrentUser } from "@/actions/auth";
+import { handleAIError } from "@/utils/ai-error-handler";
 import type { PlanChatMessage } from "@/ai/agents/plan-chatbot/types";
 
 export interface PlanChatResponse {
@@ -108,9 +109,10 @@ export async function processPlanChatMessage(
     };
   } catch (error) {
     console.error("Error processing plan chat message:", error);
+    const { error: errorMessage } = handleAIError(error);
     return {
       success: false,
-      error: "Failed to process message. Please try again.",
+      error: errorMessage,
     };
   }
 }
@@ -200,9 +202,10 @@ export async function initializePlanChatSession(): Promise<PlanChatResponse> {
     };
   } catch (error) {
     console.error("Error initializing plan chat session:", error);
+    const { error: errorMessage } = handleAIError(error);
     return {
       success: false,
-      error: "Failed to initialize chat. Please try again.",
+      error: errorMessage,
     };
   }
 }

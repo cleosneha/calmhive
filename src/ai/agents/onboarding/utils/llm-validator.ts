@@ -1,30 +1,14 @@
-import { geminiModel, mistralModel } from "@/ai/config/llm";
+import { geminiModel } from "@/ai/config/llm";
 import { buildLLMPrompt, PromptType } from "./prompt-builder";
 import { LLMValidationResult } from "@/ai/agents/onboarding/types";
 import { handleAIError } from "@/utils/ai-error-handler";
 
 /**
- * Centralized LLM invocation with Mistral fallback for 429 errors
+ * Gemini invocation. Quota and overload errors propagate to the caller.
  */
 export async function invokeLLM(prompt: string): Promise<string> {
-  try {
-    // console.log("🤖 Trying Gemini model...");
-    const response = await geminiModel.invoke(prompt);
-    return response.content.toString();
-  } catch (geminiError) {
-    console.warn("⚠️ Gemini failed, trying Mistral...", geminiError);
-    try {
-      console.log("🤖 Trying Mistral model...");
-      const fallbackResponse = await mistralModel.invoke(prompt);
-      console.log("✅ Used Mistral model for fallback");
-      return fallbackResponse.content.toString();
-    } catch (mistralError) {
-      console.error("❌ Both models failed:", { geminiError, mistralError });
-      throw new Error(
-        `Both AI models failed. Gemini: ${geminiError instanceof Error ? geminiError.message : "Unknown error"}. Mistral: ${mistralError instanceof Error ? mistralError.message : "Unknown error"}`,
-      );
-    }
-  }
+  const response = await geminiModel.invoke(prompt);
+  return response.content.toString();
 }
 
 /**

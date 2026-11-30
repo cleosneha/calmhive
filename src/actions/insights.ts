@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { handleAIError, isRateLimitError } from "@/utils/ai-error-handler";
 import {
   generateWeeklySuggestions,
   getWeekBounds,
@@ -165,6 +166,7 @@ async function calculateUserInsights(
       planSuggestions: aiResponse.planSuggestions,
     };
   } catch (error) {
+    if (isRateLimitError(error)) throw error;
     console.error(`[INSIGHTS] Error calculating for user ${userId}:`, error);
     return null;
   }
@@ -285,6 +287,7 @@ export async function generateWeeklyInsights() {
     };
   } catch (error) {
     console.error("[INSIGHTS] Error generating weekly insights:", error);
+    const { error: errorMessage } = handleAIError(error);
     return {
       success: false,
       message: error instanceof Error ? error.message : "Unknown error",

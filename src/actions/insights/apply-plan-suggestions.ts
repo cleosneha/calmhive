@@ -3,7 +3,10 @@
 import { getCurrentUser } from "@/actions/auth";
 import prisma from "@/lib/db";
 import { compilePlanGraph } from "@/ai/agents/plan/graph";
-import { handleAIError } from "@/utils/ai-error-handler";
+import {
+  handleAIError,
+  RATE_LIMIT_ERROR_MESSAGE,
+} from "@/utils/ai-error-handler";
 import type { ApiResponse, ApiError } from "@/types/api";
 
 /**
@@ -73,11 +76,11 @@ export async function applyPlanSuggestions(
 
     // 6. Check for errors
     if (result.error) {
-      // console.error("❌ Plan regeneration failed:", result.error);
+      const isRateLimit = result.error === RATE_LIMIT_ERROR_MESSAGE;
       return {
         status: "error",
         error: result.error,
-        code: "PLAN_GENERATION_FAILED",
+        code: isRateLimit ? "RATE_LIMIT_EXCEEDED" : "PLAN_GENERATION_FAILED",
       };
     }
 
