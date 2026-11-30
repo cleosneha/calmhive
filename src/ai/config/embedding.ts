@@ -2,8 +2,8 @@ import { Embeddings, type EmbeddingsParams } from "@langchain/core/embeddings";
 
 const GEMINI_EMBEDDING_MODEL = "gemini-embedding-2";
 
-/** Recommended Gemini embedding size (768, 1536, or 3072). */
-export const EMBEDDING_DIMENSION = 768;
+/** Gemini embedding dimension (matches existing 1024-dim vector index; MRL supports up to 3072). */
+export const EMBEDDING_DIMENSION = 1024;
 
 type GeminiEmbeddingResponse = {
   embedding?: { values?: number[] };
